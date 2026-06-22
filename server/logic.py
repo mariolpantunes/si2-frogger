@@ -1,26 +1,21 @@
-__author__ = "Mário Antunes"
-__version__ = "1.1.0"
-__email__ = "mario.antunes@ua.pt"
-__status__ = "Development"
 
+import numpy as np
+from collections import defaultdict
 from typing import Dict, List, Any
 
 class Obstacle:
-    def __init__(self, x: float, y: int, width: float, speed: float, type: str, variant: str = ""):
+    def __init__(self, x: float, y: int, width: float, speed: float,
+                 type: str, variant: str = "", lane_spacing: float = 0.0):
         self.x = x
         self.y = y
         self.width = width
         self.speed = speed
         self.type = type
         self.variant = variant
+        self.lane_spacing = lane_spacing
 
-    def update(self, dt: float, grid_width: int):
+    def advance(self, dt: float) -> None:
         self.x += self.speed * dt
-        # Use modulo-like wrap around to maintain spacing better
-        if self.speed > 0 and self.x > grid_width:
-            self.x -= (grid_width + self.width)
-        elif self.speed < 0 and self.x < -self.width:
-            self.x += (grid_width + self.width)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -32,6 +27,7 @@ class Obstacle:
             "variant": self.variant
         }
 
+
 class Frogger:
     def __init__(self, width: int = 11, height: int = 9, fps: int = 30):
         self.width = width
@@ -40,27 +36,49 @@ class Frogger:
         self.high_score = 0
         self.reset_game()
 
+    @property
+    def obstacles(self) -> List[Obstacle]:
+        """Get the list of obstacles.
+
+        Returns:
+            A list of Obstacles.
+        """
+        return self._obstacles
+
+    @obstacles.setter
+    def obstacles(self, value: List[Obstacle]):
+        """Set the list of obstacles and rebuild lanes.
+
+        Args:
+            value: A list of Obstacles.
+        """
+        self._obstacles = value
+        self._rebuild_lanes()
+
+    def _rebuild_lanes(self) -> None:
+        """Rebuild the lanes cache map."""
+        self._lanes = defaultdict(list)
+        for obs in self._obstacles:
+            self._lanes[obs.y].append(obs)
+
     def reset_game(self):
         self.frog_x: float = float(self.width // 2)
         self.frog_y: int = 0
         self.lives = 3
         self.score = 0
         self.laps = 0
-        self.current_lap_checkpoint = 0  # 0 or 50
-        self.max_y_reached_in_checkpoint = 0 # Relative to last checkpoint
+        self.current_lap_checkpoint = 0
+        self.max_y_reached_in_checkpoint = 0
         self.game_over = False
-        self.win = False # In infinite mode, win might not be used or used for high score
-        self.obstacles: List[Obstacle] = []
+        self._obstacles = []
         self._init_obstacles()
         
-        # Frame-based movement cooldown (e.g., 6 frames at 30fps = 0.2s)
         self.move_cooldown_frames = 5 
         self.frames_since_last_move = self.move_cooldown_frames
 
     def _init_obstacles(self):
-        self.obstacles = []
+        self._obstacles = []
         
-        # Reduced max speeds for "fast" variants
         variants = {
             "small_fast": (1.0, 1.8, "small_fast"),
             "small_slow": (1.0, 0.8, "small_slow"),
@@ -68,27 +86,27 @@ class Frogger:
             "large_slow": (2.5, 0.6, "large_slow")
         }
 
-        # Lanes 1, 2, 3: Southbound
         self._add_lane(1, *variants["small_fast"], -1, 3)
         self._add_lane(2, *variants["large_slow"], -1, 2)
         self._add_lane(3, *variants["small_slow"], -1, 4)
-        
-        # Lanes 5, 6, 7: Northbound
         self._add_lane(5, *variants["large_fast"], 1, 2)
         self._add_lane(6, *variants["small_fast"], 1, 3)
         self._add_lane(7, *variants["large_slow"], 1, 2)
 
     def _add_lane(self, y: int, width: float, speed_mag: float, variant: str, direction: int, count: int):
-        # Guarantee space
-        max_count = int(self.width / (width + 1.5))
-        actual_count = min(count, max_count)
-        if actual_count < 1:
-            actual_count = 1
-
-        spacing = self.width / actual_count
+        # To avoid popping, the 'virtual train' must be longer than the screen.
+        train_length = self.width + (width * 2)
+        max_count = int(train_length / (width + 1.5))
+        actual_count = max(1, min(count, max_count))
+        
+        spacing = train_length / actual_count
         speed = speed_mag * direction
         for i in range(actual_count):
-            self.obstacles.append(Obstacle(i * spacing, y, width, speed, "car", variant))
+            self._obstacles.append(
+                Obstacle(i * spacing, y, width, speed, "car", variant,
+                        lane_spacing=spacing)
+            )
+        self._rebuild_lanes()
 
     def move_frog(self, direction: str, ignore_cooldown: bool = False):
         if self.game_over:
@@ -103,12 +121,8 @@ class Frogger:
                 self.frog_y += 1
                 self.frog_x = float(round(self.frog_x))
                 moved = True
-                
-                # Scoring logic
                 relative_y = self.frog_y - (4 if self.current_lap_checkpoint == 50 else 0)
                 if relative_y > self.max_y_reached_in_checkpoint:
-                    # Only add 10 points if we haven't reached a checkpoint lane yet
-                    # Lane 4 and 8 are handled in _check_checkpoints
                     if self.frog_y != 4 and self.frog_y != 8:
                         self.score += 10
                         self.max_y_reached_in_checkpoint = relative_y
@@ -134,15 +148,12 @@ class Frogger:
             self._check_checkpoints()
 
     def _check_checkpoints(self):
-        # Middle Checkpoint
         if self.frog_y == 4 and self.current_lap_checkpoint == 0:
             self.current_lap_checkpoint = 50
             self.score = self.laps * 100 + 50
             self.max_y_reached_in_checkpoint = 0
             if self.score > self.high_score:
                 self.high_score = self.score
-        
-        # Final Checkpoint
         elif self.frog_y == 8:
             self.laps += 1
             self.current_lap_checkpoint = 0
@@ -150,19 +161,15 @@ class Frogger:
             self.max_y_reached_in_checkpoint = 0
             if self.score > self.high_score:
                 self.high_score = self.score
-            # Reset to start for infinite game
             self.frog_y = 0
             self.frog_x = float(self.width // 2)
 
     def _die(self):
         self.lives -= 1
-        # Reset score to last checkpoint
         self.score = self.laps * 100 + self.current_lap_checkpoint
-        # Move to last checkpoint
         self.frog_y = 4 if self.current_lap_checkpoint == 50 else 0
         self.frog_x = float(self.width // 2)
         self.max_y_reached_in_checkpoint = 0
-        
         if self.lives <= 0:
             self.game_over = True
 
@@ -171,31 +178,33 @@ class Frogger:
         if self.game_over:
             return
 
-        for obs in self.obstacles:
-            obs.update(dt, self.width)
-
-        # Check collisions in car lanes: 1-3 and 5-7 using vectorized numpy checks
+        for lane_obs in self._lanes.values():
+            if not lane_obs:
+                continue
+            # Use the lane_spacing of the first obstacle to determine total train length
+            train_length = lane_obs[0].lane_spacing * len(lane_obs)
+            
+            for obs in lane_obs:
+                obs.advance(dt)
+                # Relative Wrap Logic
+                if obs.speed > 0 and obs.x > self.width:
+                    obs.x -= train_length
+                elif obs.speed < 0 and obs.x < -obs.width:
+                    obs.x += train_length
+                
         if (1 <= self.frog_y <= 3) or (5 <= self.frog_y <= 7):
-            lane_obstacles = [obs for obs in self.obstacles if obs.y == self.frog_y]
+            lane_obstacles = self._lanes[self.frog_y]
             if lane_obstacles:
-                import numpy as np
                 obs_x = np.array([obs.x for obs in lane_obstacles])
                 obs_w = np.array([obs.width for obs in lane_obstacles])
-                
                 frog_left = self.frog_x + 0.1
                 frog_right = self.frog_x + 0.9
-                
-                # Check direct overlap
                 overlap_normal = (obs_x < frog_right) & ((obs_x + obs_w) > frog_left)
-                # Check wrap around right
-                wrap_right_mask = (obs_x + obs_w) > self.width
-                overlap_wrap_right = wrap_right_mask & (0 < frog_right) & ((obs_x + obs_w - self.width) > frog_left)
-                # Check wrap around left
-                wrap_left_mask = obs_x < 0
-                overlap_wrap_left = wrap_left_mask & ((self.width + obs_x) < frog_right) & (self.width > frog_left)
-                
-                collisions = overlap_normal | overlap_wrap_right | overlap_wrap_left
-                if np.any(collisions):
+                wrap_right_mask = (obs_x < self.width) & ((obs_x + obs_w) > self.width)
+                overlap_wrap_right = wrap_right_mask & ((obs_x + obs_w - self.width) > frog_left)
+                wrap_left_mask = (obs_x < 0) & ((obs_x + obs_w) > 0)
+                overlap_wrap_left = wrap_left_mask & ((self.width + obs_x) < frog_right)
+                if np.any(overlap_normal | overlap_wrap_right | overlap_wrap_left):
                     self._die()
                     return
 
@@ -209,6 +218,5 @@ class Frogger:
             "score": self.score,
             "high_score": self.high_score,
             "game_over": self.game_over,
-            "win": self.win,
             "obstacles": [obs.to_dict() for obs in self.obstacles]
         }

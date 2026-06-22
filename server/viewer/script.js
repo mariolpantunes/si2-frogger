@@ -105,14 +105,14 @@ function draw(state) {
             );
 
             // Handle wrap-around rendering
-            if (obs.x + obs.width > width) {
+            if (obs.x < width && obs.x + obs.width > width) {
                 ctx.fillRect(
                     (obs.x - width) * TILE_SIZE + 2,
                     canvas.height - (obs.y + 1) * TILE_SIZE + 2,
                     obs.width * TILE_SIZE - 4,
                     TILE_SIZE - 4
                 );
-            } else if (obs.x < 0) {
+            } else if (obs.x < 0 && obs.x + obs.width > 0) {
                 ctx.fillRect(
                     (obs.x + width) * TILE_SIZE + 2,
                     canvas.height - (obs.y + 1) * TILE_SIZE + 2,

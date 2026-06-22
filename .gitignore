@@ -1,3 +1,5 @@
+.agents
+.vulture_*
 .*hints
 
 # Byte-compiled / optimized / DLL files

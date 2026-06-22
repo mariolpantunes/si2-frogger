@@ -1,6 +1,8 @@
-# <img src="server/viewer/favicon.svg" alt="logo" width="128" height="128" align="middle"> SI2 - Frogger
+# <img src="assets/logo.svg" alt="logo" width="128" height="128" align="middle"> SI2 - Frogger
 
 A Frogger game implementation using the `ai-game-framework`.
+
+You can access the documentation online at the [GitHub Pages](https://mariolpantunes.github.io/si2-frogger/).
 
 ## Features
 - Real-time backend server.
@@ -8,7 +10,7 @@ A Frogger game implementation using the `ai-game-framework`.
 - Dummy agent (random walker).
 - Manual agent (terminal-based WASD control).
 
-## Setup & Running the Game
+## Setup and Running the Game
 
 ### 1. Prerequisites
 - Python 3.10+ installed on your host.
@@ -56,5 +58,3 @@ The project structure:
 - `server/`: Game logic, server implementation, and visualizer assets (inside `server/viewer/`).
 - `agents/`: Autonomous and manual agent implementations.
 - `tests/`: Game unit tests.
-
-

@@ -35,9 +35,8 @@ class TestFroggerLogic(unittest.TestCase):
 
     def test_road_collision(self):
         self.game.move_frog("NORTH", ignore_cooldown=True)
-        self.game.obstacles = []
         from server.logic import Obstacle
-        self.game.obstacles.append(Obstacle(x=5.0, y=1, width=2.5, speed=1.0, type="car", variant="large_fast"))
+        self.game.obstacles = [Obstacle(x=5.0, y=1, width=2.5, speed=1.0, type="car", variant="large_fast")]
         self.game.update(0.1)
         self.assertEqual(self.game.lives, 2)
         # Score resets to checkpoint (0 since no goals/checkpoints)
@@ -57,7 +56,7 @@ class TestFroggerLogic(unittest.TestCase):
         self.game.obstacles = []
         self.game._add_lane(1, 2.5, 1.0, "variant", 1, 10)
         count = len([o for o in self.game.obstacles if o.y == 1])
-        self.assertEqual(count, 2) 
+        self.assertEqual(count, 4) 
 
     def test_score_checkpoint(self):
         # Reach middle checkpoint (50 points)
