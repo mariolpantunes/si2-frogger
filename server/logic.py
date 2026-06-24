@@ -94,12 +94,10 @@ class Frogger:
         self._add_lane(7, *variants["large_slow"], 1, 2)
 
     def _add_lane(self, y: int, width: float, speed_mag: float, variant: str, direction: int, count: int):
-        # To avoid popping, the 'virtual train' must be longer than the screen.
-        train_length = self.width + (width * 2)
-        max_count = int(train_length / (width + 1.5))
+        max_count = int(self.width / (width + 1.5))
         actual_count = max(1, min(count, max_count))
-        
-        spacing = train_length / actual_count
+
+        spacing = self.width / actual_count
         speed = speed_mag * direction
         for i in range(actual_count):
             self._obstacles.append(
@@ -181,17 +179,21 @@ class Frogger:
         for lane_obs in self._lanes.values():
             if not lane_obs:
                 continue
-            # Use the lane_spacing of the first obstacle to determine total train length
-            train_length = lane_obs[0].lane_spacing * len(lane_obs)
-            
+
+            # first move all obstacles in the lane.
             for obs in lane_obs:
                 obs.advance(dt)
-                # Relative Wrap Logic
+
+            # Then compute lane limits after movement and wrap each obstacle
+            # relative to the current min/max positions of that lane.
+            min_x = min(o.x for o in lane_obs)
+            max_x = max(o.x for o in lane_obs)
+            for obs in lane_obs:                    
                 if obs.speed > 0 and obs.x > self.width:
-                    obs.x -= train_length
+                    obs.x = min_x - obs.lane_spacing
                 elif obs.speed < 0 and obs.x < -obs.width:
-                    obs.x += train_length
-                
+                    obs.x = max_x + obs.lane_spacing
+
         if (1 <= self.frog_y <= 3) or (5 <= self.frog_y <= 7):
             lane_obstacles = self._lanes[self.frog_y]
             if lane_obstacles:
@@ -200,10 +202,10 @@ class Frogger:
                 frog_left = self.frog_x + 0.1
                 frog_right = self.frog_x + 0.9
                 overlap_normal = (obs_x < frog_right) & ((obs_x + obs_w) > frog_left)
-                wrap_right_mask = (obs_x < self.width) & ((obs_x + obs_w) > self.width)
-                overlap_wrap_right = wrap_right_mask & ((obs_x + obs_w - self.width) > frog_left)
-                wrap_left_mask = (obs_x < 0) & ((obs_x + obs_w) > 0)
-                overlap_wrap_left = wrap_left_mask & ((self.width + obs_x) < frog_right)
+                wrap_right_mask = (obs_x + obs_w) > self.width
+                overlap_wrap_right = wrap_right_mask & (0 < frog_right) & ((obs_x + obs_w - self.width) > frog_left)
+                wrap_left_mask = obs_x < 0
+                overlap_wrap_left = wrap_left_mask & ((self.width + obs_x) < frog_right) & (self.width > frog_left)
                 if np.any(overlap_normal | overlap_wrap_right | overlap_wrap_left):
                     self._die()
                     return
