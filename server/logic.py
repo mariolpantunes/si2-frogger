@@ -1,11 +1,13 @@
+from collections import defaultdict
+from typing import Any
 
 import numpy as np
-from collections import defaultdict
-from typing import Dict, List, Any
+
 
 class Obstacle:
-    def __init__(self, x: float, y: int, width: float, speed: float,
-                 type: str, variant: str = "", lane_spacing: float = 0.0):
+    def __init__(
+        self, x: float, y: int, width: float, speed: float, type: str, variant: str = "", lane_spacing: float = 0.0
+    ):
         self.x = x
         self.y = y
         self.width = width
@@ -17,14 +19,14 @@ class Obstacle:
     def advance(self, dt: float) -> None:
         self.x += self.speed * dt
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "x": self.x,
             "y": self.y,
             "width": self.width,
             "speed": self.speed,
             "type": self.type,
-            "variant": self.variant
+            "variant": self.variant,
         }
 
 
@@ -37,7 +39,7 @@ class Frogger:
         self.reset_game()
 
     @property
-    def obstacles(self) -> List[Obstacle]:
+    def obstacles(self) -> list[Obstacle]:
         """Get the list of obstacles.
 
         Returns:
@@ -46,7 +48,7 @@ class Frogger:
         return self._obstacles
 
     @obstacles.setter
-    def obstacles(self, value: List[Obstacle]):
+    def obstacles(self, value: list[Obstacle]):
         """Set the list of obstacles and rebuild lanes.
 
         Args:
@@ -72,18 +74,18 @@ class Frogger:
         self.game_over = False
         self._obstacles = []
         self._init_obstacles()
-        
-        self.move_cooldown_frames = 5 
+
+        self.move_cooldown_frames = 5
         self.frames_since_last_move = self.move_cooldown_frames
 
     def _init_obstacles(self):
         self._obstacles = []
-        
+
         variants = {
             "small_fast": (1.0, 1.8, "small_fast"),
             "small_slow": (1.0, 0.8, "small_slow"),
             "large_fast": (2.5, 1.5, "large_fast"),
-            "large_slow": (2.5, 0.6, "large_slow")
+            "large_slow": (2.5, 0.6, "large_slow"),
         }
 
         self._add_lane(1, *variants["small_fast"], -1, 3)
@@ -98,20 +100,17 @@ class Frogger:
         train_length = self.width + (width * 2)
         max_count = int(train_length / (width + 1.5))
         actual_count = max(1, min(count, max_count))
-        
+
         spacing = train_length / actual_count
         speed = speed_mag * direction
         for i in range(actual_count):
-            self._obstacles.append(
-                Obstacle(i * spacing, y, width, speed, "car", variant,
-                        lane_spacing=spacing)
-            )
+            self._obstacles.append(Obstacle(i * spacing, y, width, speed, "car", variant, lane_spacing=spacing))
         self._rebuild_lanes()
 
     def move_frog(self, direction: str, ignore_cooldown: bool = False):
         if self.game_over:
             return
-            
+
         if not ignore_cooldown and self.frames_since_last_move < self.move_cooldown_frames:
             return
 
@@ -183,7 +182,7 @@ class Frogger:
                 continue
             # Use the lane_spacing of the first obstacle to determine total train length
             train_length = lane_obs[0].lane_spacing * len(lane_obs)
-            
+
             for obs in lane_obs:
                 obs.advance(dt)
                 # Relative Wrap Logic
@@ -191,7 +190,7 @@ class Frogger:
                     obs.x -= train_length
                 elif obs.speed < 0 and obs.x < -obs.width:
                     obs.x += train_length
-                
+
         if (1 <= self.frog_y <= 3) or (5 <= self.frog_y <= 7):
             lane_obstacles = self._lanes[self.frog_y]
             if lane_obstacles:
@@ -208,7 +207,7 @@ class Frogger:
                     self._die()
                     return
 
-    def get_state(self) -> Dict[str, Any]:
+    def get_state(self) -> dict[str, Any]:
         return {
             "width": self.width,
             "height": self.height,
@@ -218,5 +217,5 @@ class Frogger:
             "score": self.score,
             "high_score": self.high_score,
             "game_over": self.game_over,
-            "obstacles": [obs.to_dict() for obs in self.obstacles]
+            "obstacles": [obs.to_dict() for obs in self.obstacles],
         }

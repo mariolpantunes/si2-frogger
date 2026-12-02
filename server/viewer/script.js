@@ -5,6 +5,7 @@ const ctx = canvas.getContext('2d');
 const scoreEl = document.getElementById('score');
 const livesEl = document.getElementById('lives');
 const statusEl = document.getElementById('status');
+const agentEl = document.getElementById('agent');
 const startBtn = document.getElementById('start-btn');
 const resetBtn = document.getElementById('reset-btn');
 
@@ -43,7 +44,7 @@ const CAR_COLORS = {
 canvas.width = width * TILE_SIZE;
 canvas.height = height * TILE_SIZE;
 
-const client = new GameClient(8765);
+const client = new GameClient(Number(window.location.port) || undefined);
 
 client.onSetup = (data) => {
     width = data.width;
@@ -55,6 +56,7 @@ client.onSetup = (data) => {
 client.onUpdate = (data) => {
     scoreEl.innerText = data.score;
     livesEl.innerText = data.lives;
+    agentEl.textContent = data.agent && data.agent.name ? data.agent.name : 'waiting...';
     
     const state = data._framework.state;
     statusEl.innerText = state;

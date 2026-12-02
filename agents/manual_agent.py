@@ -11,6 +11,7 @@ import sys
 try:
     import termios
     import tty
+
     has_termios = True
 except ImportError:
     termios = None
@@ -24,6 +25,7 @@ except ImportError:
     print("Please install it: pip install websockets")
     sys.exit(1)
 
+
 async def receive_loop(websocket):
     try:
         async for message in websocket:
@@ -31,7 +33,7 @@ async def receive_loop(websocket):
             if data.get("type") == "setup":
                 print(f"\n[Handshake Complete] Assigned Frogger Player ID: {data.get('player_id')}")
                 print("Controls: W/S/A/D to move, Q to quit.")
-                print("="*60)
+                print("=" * 60)
             elif data.get("type") in ("state", "update"):
                 score = data.get("score", 0)
                 lives = data.get("lives", 0)
@@ -44,17 +46,18 @@ async def receive_loop(websocket):
                 sys.stdout.write("\033[H\033[2J")
                 sys.stdout.flush()
 
-                print("="*18 + " FROGGER TERMINAL HUD " + "="*18)
+                print("=" * 18 + " FROGGER TERMINAL HUD " + "=" * 18)
                 print(f"HIGH SCORE: {high_score:<10} | SCORE: {score:<10} | LIVES: {lives:<5}")
                 print("-" * 58)
                 print(f"Frog Position  : ({frog_x:.1f}, {frog_y})")
                 if game_over:
-                    print("="*18 + " 💥 GAME OVER! 💥 " + "="*18)
+                    print("=" * 20 + " GAME OVER " + "=" * 20)
                 else:
-                    print("="*58)
+                    print("=" * 58)
                 print("\n[ACTIVE INPUT] Focus this terminal. Press W/A/S/D to move frog. Press Q to quit.")
     except websockets.exceptions.ConnectionClosed:
         print("\nDisconnected from Frogger Server.")
+
 
 async def send_loop(websocket):
     fd = sys.stdin.fileno() if has_termios else None
@@ -63,12 +66,7 @@ async def send_loop(websocket):
         old_settings = termios.tcgetattr(fd)
         tty.setraw(fd)
 
-    key_mapping = {
-        "w": "NORTH",
-        "s": "SOUTH",
-        "a": "WEST",
-        "d": "EAST"
-    }
+    key_mapping = {"w": "NORTH", "s": "SOUTH", "a": "WEST", "d": "EAST"}
 
     try:
         while True:
@@ -96,21 +94,23 @@ async def send_loop(websocket):
             termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
         print("\nExiting Manual Agent...")
 
-async def main():
-    url = "ws://localhost:8765/ws"
+
+async def main(url: str = "ws://localhost:8765/ws"):
     print(f"Connecting to Frogger Server on {url}...")
     try:
         async with websockets.connect(url) as websocket:
-            await websocket.send(json.dumps({"client": "agent", "name": "Terminal Frogger"}))
-            await asyncio.gather(
-                receive_loop(websocket),
-                send_loop(websocket)
-            )
+            await websocket.send(json.dumps({"client": "agent", "name": "Manual", "authors": ["Human player"]}))
+            await asyncio.gather(receive_loop(websocket), send_loop(websocket))
     except Exception as e:
         print(f"Connection error: {e}")
 
+
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Manual Frogger agent (WASD).")
+    parser.add_argument("--uri", default="ws://localhost:8765/ws", help="server WebSocket URI")
     try:
-        asyncio.run(main())
+        asyncio.run(main(parser.parse_args().uri))
     except KeyboardInterrupt:
         print("\nFrogger driver exited.")

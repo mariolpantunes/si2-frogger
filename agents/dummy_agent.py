@@ -1,26 +1,21 @@
-__author__ = "Mário Antunes"
-__version__ = "1.1.0"
-__email__ = "mario.antunes@ua.pt"
-__status__ = "Development"
+"""Random walker: moves in a random valid direction."""
 
-import asyncio
 import random
-from typing import Optional
-from .base_agent import BaseAgent
+from typing import Any
 
-class DummyAgent(BaseAgent):
-    async def deliberate(self) -> Optional[str]:
-        if not self.current_state or self.current_state.get("game_over"):
-            return None
-        
-        # Prefer using valid actions sent by the server
-        actions = self.current_state.get("actions") or self.current_state.get("valid_actions")
-        if actions:
-            return random.choice(actions)
-        
-        # Fallback to standard directions
-        return random.choice(["NORTH", "SOUTH", "EAST", "WEST"])
+from agents.base_agent import BaseFroggerAgent
+
+
+class DummyAgent(BaseFroggerAgent):
+    """Baseline agent that ignores the obstacles."""
+
+    NAME = "Dummy"
+    AUTHORS = ["SI2 teaching staff"]
+
+    async def deliberate(self, state: dict[str, Any]) -> str | None:
+        actions = state["valid_actions"]
+        return random.choice(actions) if actions else None
+
 
 if __name__ == "__main__":
-    agent = DummyAgent()
-    asyncio.run(agent.run())
+    DummyAgent.main()
